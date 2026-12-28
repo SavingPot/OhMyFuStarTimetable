@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "OhMyFuStar",
+  "version": "1.0.4",
+  "identifier": "dev.ohmyfustar.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "课表",
+        "width": 720,
+        "height": 1000,
+        "minWidth": 560,
+        "minHeight": 720,
+        "resizable": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

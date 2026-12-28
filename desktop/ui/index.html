@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>课表</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1 id="title">课表</h1>
+      <p id="semester" class="sub"></p>
+    </div>
+    <div class="actions">
+      <button id="refresh" class="text-btn">刷新</button>
+      <button id="settings" class="text-btn">设置</button>
+    </div>
+  </header>
+
+  <div id="loading" class="loading hidden"><div class="bar"></div></div>
+
+  <div id="error" class="error hidden">
+    <span id="errorText"></span>
+    <button id="errorAction" class="text-btn">更新 token</button>
+  </div>
+
+  <main>
+    <div class="week-nav" id="weekNav">
+      <button id="prev" class="text-btn">上一周</button>
+      <button id="current" class="text-btn">第 1 周</button>
+      <button id="next" class="text-btn">下一周</button>
+    </div>
+
+    <div class="jump-bar" id="jumpBar">
+      <span class="jump-label">跳转</span>
+      <label class="jump-field">第
+        <select id="weekSelect" title="周次"></select> 周
+      </label>
+      <button id="pickDate" class="text-btn">选择日期</button>
+      <button id="jumpToday" class="text-btn">今天</button>
+    </div>
+
+    <div class="tabs">
+      <button id="tabWeek" class="tab active">周视图</button>
+      <button id="tabToday" class="tab">今日</button>
+    </div>
+
+    <div class="keys-hint">← / → 或 H / L 切周 · Tab 切换视图 · T 今天 · 点日期看当天</div>
+
+    <section id="weekView" class="week-view"></section>
+    <section id="todayView" class="today-view hidden"></section>
+    <div id="empty" class="empty hidden">还没有数据，点击右上角刷新</div>
+  </main>
+
+  <dialog id="settingsDialog">
+    <form method="dialog" class="dialog">
+      <h2>设置</h2>
+      <div class="settings-section">
+        <div class="section-title">账号与登录</div>
+        <div class="login-status" id="oauthState">未登录</div>
+        <div class="login-primary">
+          <button type="button" id="importRepo" class="action-btn primary">从项目导入官方 token</button>
+        </div>
+        <p class="hint">
+          读取 work/oauth37.txt、work/logcat.txt 或 work/capture 中最新的官方 App
+          getOauthCodeNew URL；长期登录需要使用官方 personToken。
+        </p>
+        <p class="login-message hidden" id="loginMessage"></p>
+        <div class="login-secondary">
+          <button type="button" id="ssoLogin" class="action-btn">福Star 官方 SSO 扫码（短期，约 2 小时）</button>
+        </div>
+        <div class="manual-import">
+          <div class="manual-title">共享码与手动导入</div>
+          <div class="button-row">
+            <button type="button" id="showQr" class="action-btn">显示共享码</button>
+            <button type="button" id="scanQr" class="action-btn">扫描共享码</button>
+            <input id="qrFile" type="file" accept="image/*" hidden />
+          </div>
+          <label class="field">粘贴官方 URL / 共享码
+            <textarea id="oauthUrl" rows="3" placeholder="https://org.app.fjnu.edu.cn/workbench/..."></textarea>
+          </label>
+          <p class="hint">留空保存表示保持当前登录不变；粘贴其它账号 URL 会替换当前登录。</p>
+        </div>
+        <div id="qrPanel" class="hidden">
+          <div id="qrSvg" class="qr"></div>
+          <textarea id="tokenUrl" rows="2" readonly></textarea>
+          <p class="hint">这是 OhMyFuStar 的登录共享码，不是福 star 官方 SSO 登录码；请勿截图外传。</p>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="section-title">学期</div>
+      <div class="row">
+        <label class="field">学年 xnm
+          <input id="xnm" placeholder="留空自动识别" />
+        </label>
+        <label class="field">学期 xqm
+          <input id="xqm" placeholder="3 / 12 / 16" />
+        </label>
+      </div>
+      </div>
+
+      <div class="settings-section reminder-block">
+        <div class="section-title">课前提醒</div>
+        <label class="check">
+          <input type="checkbox" id="reminderEnabled" />
+          启用提醒
+        </label>
+        <div class="row">
+          <label class="field">提前 1（分）
+            <input id="reminderFirst" inputmode="numeric" />
+          </label>
+          <label class="field">提前 2（分）
+            <input id="reminderSecond" inputmode="numeric" />
+          </label>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="autostart" />
+          开机自启（托盘常驻）
+        </label>
+        <p class="hint" id="reminderHint">关闭窗口会隐藏到托盘；提醒需要应用保持运行。</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="closeSettings">取消</button>
+        <button type="button" id="saveSettings" class="primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dateDialog">
+    <div class="dialog">
+      <h2>跳转到日期</h2>
+      <label class="field">选择日期
+        <input type="date" id="jumpDate" />
+      </label>
+      <p class="hint">跳到该日期所在的周，并显示当天的课程。</p>
+      <div class="dialog-actions">
+        <button type="button" id="closeDate">取消</button>
+        <button type="button" id="goDate" class="primary">跳转</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="jsQR.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

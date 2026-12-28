@@ -1,0 +1,25 @@
+# build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+
+# downloaded capture / toolchain / outputs
+work/
+out/
+sources/
+tools/jdk/
+tools/android-sdk/
+tools/gradle-8.9/
+tools/*.zip
+tools/*.tar.gz
+fustar.apk
+.venv-tools/
+__pycache__/
+*.pyc
+
+# Tauri
+desktop/src-tauri/target/
