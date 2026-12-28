@@ -359,7 +359,7 @@ class TimetableRepository(private val persistence: CookiePersistence? = null) {
                 path.contains("login_slogin") ||
                 path.contains("login.html")
             if (!response.isSuccessful) {
-                if (expiredPage || response.code in listOf(401, 403, 404)) {
+                if (expiredPage || isSessionExpiredStatus(response.code)) {
                     throw TokenExpiredException(
                         "workbench expired -> ${finalUrl.host}$path (${response.code})"
                     )
@@ -410,7 +410,15 @@ class TimetableRepository(private val persistence: CookiePersistence? = null) {
             .build()
 
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+            if (!response.isSuccessful) {
+                // jwglxt answers 901 (empty body) when the school session is
+                // missing or stale; rebuild the session from the token instead
+                // of surfacing a misleading "HTTP 901" error.
+                if (isSessionExpiredStatus(response.code)) {
+                    throw TokenExpiredException("timetable api ${response.code}")
+                }
+                throw IOException("HTTP ${response.code}")
+            }
             val text = response.body?.string().orEmpty()
             Log.d(
                 TAG,
@@ -428,6 +436,9 @@ class TimetableRepository(private val persistence: CookiePersistence? = null) {
             return QueryResult(parseTimetable(text), text)
         }
     }
+
+    private fun isSessionExpiredStatus(code: Int): Boolean =
+        code == 401 || code == 403 || code == 404 || code == 901
 
     /**
      * The page's hidden xnm/xqm point at the default (often next) semester.

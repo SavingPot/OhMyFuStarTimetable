@@ -66,10 +66,10 @@ Timetable/
 从 [Releases](https://github.com/SavingPot/OhMyFuStarTimetable/releases) 下载对应平台的产物：
 
 ```text
-OhMyFuStarTimetable-v1.0.8-debug.apk      # Android
-OhMyFuStarDesktop-v1.0.8-amd64.deb        # Linux 桌面端（Debian/Ubuntu）
-OhMyFuStarDesktop-v1.0.8-x86_64.rpm       # Linux 桌面端（Fedora/RHEL/openSUSE）
-OhMyFuStarDesktop-v1.0.8-amd64.AppImage   # Linux 桌面端（通用）
+OhMyFuStarTimetable-v1.0.9-debug.apk      # Android
+OhMyFuStarDesktop-v1.0.9-amd64.deb        # Linux 桌面端（Debian/Ubuntu）
+OhMyFuStarDesktop-v1.0.9-x86_64.rpm       # Linux 桌面端（Fedora/RHEL/openSUSE）
+OhMyFuStarDesktop-v1.0.9-amd64.AppImage   # Linux 桌面端（通用）
 ```
 
 - Android 包名：`dev.ohmyfustar.app`，最低 Android 8.0（API 26）

@@ -117,6 +117,13 @@ fn is_expired(msg: &str) -> bool {
     msg == TOKEN_EXPIRED || msg == SESSION_EXPIRED
 }
 
+/// jwglxt answers 901 (empty body) when the school session is missing or
+/// stale; treat it like the other expired-session statuses so the caller
+/// rebuilds the session from the token instead of surfacing `HTTP 901`.
+fn is_session_expired_status(code: u16) -> bool {
+    matches!(code, 401 | 403 | 404 | 901)
+}
+
 const PERIOD_START: [&str; 12] = [
     "08:20", "09:15", "10:20", "11:15", "14:00", "14:55",
     "15:50", "16:45", "18:30", "19:25", "20:20", "21:15",
@@ -763,6 +770,9 @@ fn query(
         .text()
         .map_err(|e| QueryError::Other(e.to_string()))?;
     if !status.is_success() {
+        if is_session_expired_status(status.as_u16()) {
+            return Err(QueryError::Expired);
+        }
         return Err(QueryError::Other(format!("HTTP {}", status.as_u16())));
     }
     if text.trim_start().starts_with('<') {
@@ -1102,7 +1112,7 @@ fn fetch_with_cookies(start: &str, initial_cookie: Option<&str>) -> FetchOutcome
             || path.contains("login_slogin")
             || path.contains("login.html");
         if !status.is_success() {
-            if expired_page || matches!(status.as_u16(), 401 | 403 | 404) {
+            if expired_page || is_session_expired_status(status.as_u16()) {
                 return FetchOutcome::Expired;
             }
             return FetchOutcome::Network(format!("HTTP {}", status.as_u16()));
@@ -1759,6 +1769,15 @@ mod tests {
         let (adjusted, note) = adjustment_state(&course, periods, &regular());
         assert!(!adjusted);
         assert_eq!(note, "");
+    }
+
+    #[test]
+    fn http_901_counts_as_expired_session() {
+        assert!(is_session_expired_status(401));
+        assert!(is_session_expired_status(403));
+        assert!(is_session_expired_status(404));
+        assert!(is_session_expired_status(901));
+        assert!(!is_session_expired_status(500));
     }
 
     #[test]
