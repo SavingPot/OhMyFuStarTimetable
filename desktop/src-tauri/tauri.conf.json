@@ -24,6 +24,11 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "targets": ["deb", "appimage"],
+    "icon": ["icons/icon.png"],
+    "category": "Education",
+    "shortDescription": "福Star 课表客户端",
+    "longDescription": "OhMyFuStar 课表桌面端：周视图、今日课程、课前提醒与会话复用。"
   }
 }

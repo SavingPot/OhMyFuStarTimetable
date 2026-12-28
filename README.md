@@ -1,397 +1,349 @@
-# OhMyFuStar
+# OhMyFuStar Timetable
 
-从福star（福建师范大学，`com.systoon.fushida`）中提取个人课表功能的研究项目。
+福Star（福建师范大学）个人课表的 Android 客户端与桌面端。
 
-> 本仓库只包含课表客户端与桌面端；共享登录库在兄弟目录 `../Auth/`，
-> Gradle 通过 `includeBuild("../Auth")` 使用。
+- Android：Kotlin + Jetpack Compose，支持课表周/日视图、桌面小组件和课前提醒
+- 桌面端：Tauri 2 + Rust，原生窗口 + 本地 Web UI，支持托盘常驻
+- 共享登录库：[OhMyFuStarAuth](https://github.com/SavingPot/OhMyFuStarAuth)
+- 最新发布：[Releases](https://github.com/SavingPot/OhMyFuStarTimetable/releases)
 
-当前阶段：**已跑通课表数据导出**。静态侦察见 [notes/01-recon.md](notes/01-recon.md)，抓包与接口逆向见 [notes/02-timetable-api.md](notes/02-timetable-api.md)，完整的接口 / 字段 / 客户端 CodeMap 见 [CODE_MAP.md](CODE_MAP.md)。
+> 本项目仅用于导出**本人账号**的课表数据，与福建师范大学、福Star 官方无关。使用前请确认符合学校的信息系统使用规定。
 
-## 目录
+## 功能特性
 
-| 路径 | 用途 |
-|---|---|
-| `../work/` | 解包中间产物、抓包结果（共享工作目录，不入库） |
-| `../out/` | 构建产物（共享工作目录，不入库） |
-| `../sources/` | jadx 反编译输出（不入库） |
-| `tools/recon.py` | 静态侦察：manifest、dex 统计、关键词扫描 |
-| `tools/frida-dump.js` | 运行时侦察：WebView URL、JS bridge、OkHttp 请求 |
-| `tools/capture.py` | mitmproxy addon：抓取并保存 fjnu/systoon 相关流量（含请求参数/cookie） |
-| `tools/fetch_kb.py` | 用抓到的会话查询课表，导出 JSON + ICS |
-| `tools/token_probe.py` | 探测工作台 token 是否仍有效，结果追加到日志 |
-| `tools/systemd/` | 探针的 systemd user timer 单元 |
-| `tools/make_qr.py` | 把最新换票 URL 生成二维码，供 App 扫码导入 |
-| `tools/build_app.sh` | 构建课表 APK（可加 `--install` 直接装到手机） |
-| `tools/install_apk.sh` | 安装 APK，自动点 vivo 的「继续安装」 |
-| `app/` | 原生 Android 客户端（Kotlin + Compose） |
-| `desktop/` | 桌面端（Tauri + Rust） |
-| `notes/` | 侦察报告、domains 映射、manifest |
-| `CODE_MAP.md` | 福Star H5 / 教务接口的 CodeMap、字段与算法手册 |
+### Android 客户端
 
-## 快速结论
+- 周视图 / 今日课程，支持上周、下周和跨周切换
+- 点「第 N 周」快速选周；点日期标题进入当天课程列表
+- 学期自动识别，也可在设置中手动指定 `xnm` / `xqm`
+- 离线缓存与下一周预取，冷启动不联网即可显示
+- 桌面小组件：显示今日全部课程，系统每 30 分钟自动更新
+- 下一节课常驻通知：显示课程、时间、地点和倒计时
+- 课前提醒：默认提前 45 / 23 分钟，可配置
+- 深色模式，Android 12+ 跟随系统动态取色
+- 登录方式：共享码、官方 SSO、Shizuku 一键抓取官方 token
 
-- APK 170 MB，`versionName 1.9.2`（versionCode `2125075152`），minSdk 21 / targetSdk 30。
-- 使用 **梆梆加固**（`com.secneo.apkwrapper.CP`、`libRiskStub.so`、`RiskStub.dex`）。`classes.dex` 名义上 31 MB，实际只有 5 个类 —— 真实业务代码在运行时解密，静态反编译拿不到。
-- 应用是 systoon 的 **LEGO 模块化混合框架**：底部 tab（消息/办事/主页/资讯）、`assets/JsBridge.js`（`AEJSBridge` + `toonJSBridge` + `yy://` 协议）、首页/模块配置由服务端下发。
-- 42 组域名映射把虚拟 host 转发到 `*.fjnu.edu.cn`，例如
-  - `api.workbench.torg.systoon.com` → `https://org.app.fjnu.edu.cn/workbench`
-  - `api.ocmconfig.systoon.com` → `https://opmp.app.fjnu.edu.cn/appconfig`
-- dex、`resources.arsc`、LEGO 配置里都**没有**「课表 / timetable / schedule」字样 → 课表是服务端下发的微应用/H5，不在包内。
+### 桌面端
 
-## 复现
+- 与手机端一致的周视图、今日课程、切周、学期识别和会话复用
+- 托盘常驻、课前提醒、开机自启
+- 快捷键：`←` / `→` 或 `H` / `L` 切周，`Tab` 切换周视图/今日，`T` 回到今天
+- 支持导入 `work/` 中的换票 URL，也支持显示/扫描共享码和官方 SSO 登录
+- 跟随系统深浅色主题
+
+## 目录结构
+
+```text
+Timetable/
+├── app/                 # Android 应用（Gradle 模块 :app）
+├── desktop/             # 桌面端（Tauri + Rust）
+├── tools/               # 构建、抓包、token 探测与导出脚本
+├── notes/               # 侦察报告、调试记录
+├── CODE_MAP.md          # 福Star H5 / 教务接口与客户端映射
+├── build.gradle.kts
+└── settings.gradle.kts  # includeBuild("../Auth") + include(":app")
+```
+
+构建依赖同级目录的共享登录库：
+
+```text
+<workspace>/
+├── Auth/                # https://github.com/SavingPot/OhMyFuStarAuth
+└── Timetable/           # 本仓库
+```
+
+本文命令默认在 `Timetable/` 仓库根目录执行。临时文件用 `$WORK` 表示：
+
+- 与 `Auth/` 并列在同一工作区时：`WORK=../work`
+- 独立克隆本仓库时：`WORK=work`
+
+`tools/*.py` 会自动优先使用同级的 `../work`（若存在），否则使用仓库内的 `work/`；`work/`、`out/`、`sources/` 均已被 `.gitignore` 忽略。
+
+## 安装与构建
+
+### 下载 Release
+
+从 [Releases](https://github.com/SavingPot/OhMyFuStarTimetable/releases) 下载对应平台的产物：
+
+```text
+OhMyFuStarTimetable-v1.0.8-debug.apk      # Android
+OhMyFuStarDesktop-v1.0.8-amd64.deb        # Linux 桌面端（Debian/Ubuntu）
+OhMyFuStarDesktop-v1.0.8-amd64.AppImage   # Linux 桌面端（通用）
+```
+
+- Android 包名：`dev.ohmyfustar.app`，最低 Android 8.0（API 26）
+- 桌面端目前面向 Linux x86_64，依赖 WebKitGTK；Windows/macOS 暂未适配
+- APK 目前只有 debug 签名；升级安装需使用相同签名版本
+- 使用时需要设备处于校园网或已连接学校 VPN
+
+Release 由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 自动构建：推送 `v*` tag 触发，也可以在 Actions 中手动运行 `workflow_dispatch` 并指定 tag 增量更新已有 Release。
+
+### 从源码构建 Android
+
+前置条件：
+
+- JDK 17
+- Android SDK 35（platforms;android-35、build-tools;35.0.0）
+- Gradle 8.9+
+- 同级目录存在 `Auth/`：
 
 ```bash
-# 静态侦察（需要 androguard）
-python3 tools/recon.py work/fustar.apk
-
-# 反编译（jadx 1.5.7 已放在 tools/jadx/）
-tools/jadx/bin/jadx -d sources --no-res --threads-count 8 work/fustar.apk
-
-# 动态侦察（真机/模拟器 + frida-server）
-pipx install frida-tools frida-dexdump
-frida-ps -U
-frida -U -f com.systoon.fushida -l tools/frida-dump.js
-
-# 抓包（设备代理指向本机 8080，安装 mitmproxy CA）
-pipx install mitmproxy
-mitmdump -s tools/capture.py --listen-port 8080
+git clone https://github.com/SavingPot/OhMyFuStarAuth.git ../Auth
 ```
 
-## 抓包结论（动态阶段）
-
-- 课表是教务系统的 H5 微应用，不在 APK 内。入口：
-  `org.app.fjnu.edu.cn/workbench/member/app/getOauthCodeNew?...&appId=37...`
-  → `jwglxt.fjnu.edu.cn/jwglxt/auth/auth_cxKbxs.html` → 写入 `JSESSIONID`。
-- 数据接口：`POST https://jwglxt.fjnu.edu.cn/jwglxt/kbcx/xskbcxMobile_cxXsgrkb.html`
-  参数 `xnm=2026&xqm=3&kblx=1&doType=app&zs=<周次>`，课程在 `kbList`。
-- APK 的 `network_security_config` 信任用户证书（`overridePins=true`），所以抓 HTTPS
-  不需要绕过系统证书；设备本身是临时 root，注意事项见 `../README.md`。
-- 实测一次导出：12 门课 → 148 个日历事件，ICS 可直接导入日历。
-
-## Token 从哪来、怎么取
-
-token 不是我们生成的，而是福star 登录后由工作台签发的，会以明文参数出现在这个请求里：
-
-```
-GET https://org.app.fjnu.edu.cn/workbench/member/app/getOauthCodeNew
-      ?token=<工作台 token>&sno=...&userId=...&orgId=2001&appId=37&state=2222&redirectUri=...
-```
-
-官方 App 打开课表时会构造它并交给 WebView，所以它同时出现在 Android 日志和网络请求里。两种取法：
-
-### 1. logcat（不需要代理和证书）
-
-```bash
-adb logcat -c
-adb logcat -v time > work/logcat.txt
-# 然后在手机上打开一次「个人课表查询」，停留几秒
-
-grep -o 'https://org.app.fjnu.edu.cn/workbench/member/app/getOauthCodeNew?[^ "]*' work/logcat.txt \
-  | tail -1 > work/oauth37.txt
-```
-
-`work/oauth37.txt` 就是后续脚本和两个客户端读取的换票 URL。
-
-### 1.1 官方 personToken（推荐，长期使用）
-
-2026-12-28 实测成功流程：
-
-1. 手机连接 adb，另开终端持续抓日志：
-   ```bash
-   adb logcat -c
-   adb logcat -v time > work/logcat-direction1.txt
-   ```
-2. 手机打开官方福Star →「个人课表查询」，停留几秒；
-3. 提取最新 URL 到 `work/oauth37.txt`：
-   ```bash
-   grep -o 'https://org.app.fjnu.edu.cn/workbench/member/app/getOauthCodeNew?[^ "]*'      work/logcat-direction1.txt | grep 'appId=37' | tail -1 > work/oauth37.txt
-   ```
-4. 验证：
-   ```bash
-   python3 tools/token_probe.py    # 应输出 ok 200
-   ```
-5. 导入到客户端：
-   - 电脑端：设置 → 从项目导入，或重启桌面端后读取 `work/oauth37.txt`；
-   - 手机端：`python3 tools/make_qr.py` 生成二维码，课表 App 扫码/粘贴 URL 导入；
-   - 调试时也可以直接：
-     ```bash
-     adb shell am force-stop dev.ohmyfustar.app
-     adb shell am start -n dev.ohmyfustar.app/.MainActivity \
-       --es oauth_url "$(cat work/oauth37.txt)"
-     ```
-6. 之后电脑/手机用「显示共享码」互通同一条 URL。
-
-### 1.2 手机端一键抓取（Shizuku，不需要电脑）
-
-课表 App 1.0.8 起，设置/首次导入页有「一键抓取官方 token（Shizuku）」按钮：
-
-1. 手机先启动 Shizuku（Android 11+ 可在本机用无线调试启动，不需要电脑）；
-2. 点击按钮，首次会弹出 Shizuku 授权，选择「始终允许」；
-3. App 会自动打开官方福Star并回切本 App，不需要用户操作手机；如果没有自动操作，再手动打开福Star →「个人课表查询」；
-   App 会在 90 秒内通过 Shizuku UserService（shell UID）读取 logcat，
-   自动捕获官方福Star 打开「个人课表查询」时的 `getOauthCodeNew?...appId=37...` URL；
-4. 抓取后自动解析 `token/sno/userId`、验证工作台 URL、保存并刷新课表；
-5. 失败会提示：未抓到 URL / Shizuku 未运行 / Shizuku 权限被拒绝 / 验证失败。
-
-实测（2026-12-28，Android 测试机 + Shizuku 13.6.0）：
-- 点击按钮并授权后，App 会自动打开官方福Star并回切；如果没有自动操作，再手动打开福Star →「个人课表查询」；
-- 日志出现 `official capture len=250`、`official capture saved`，随后课表加载成功。
-
-关键区别：
-- 官方 App 的 `token` 是 **36 位 UUID 的 `personToken`**，走工作台接口（`getAAP` / `getOauthCodeNew`）长期使用；
-- SSO 网页扫码返回的是 openplatform 的 `tokenKey`（`user_token_...`，47 字符），实测约 2 小时失效，**不要当成官方 personToken**；
-- 官方 URL 里带 `userId`，客户端 `Workbench.parse/url` 已保留/透传该参数；重新打开官方 App 课表可刷新 token。
-
-### 2. mitmproxy 抓包
-
-按「重新抓包流程」启动 `tools/capture.py` 后，请求会写到 `work/capture/*.meta.json` 的 `url` 字段，脚本同样能读。
-
-### 脚本的查找顺序
-
-`tools/fetch_kb.py` 的 `find_oauth_url()`：
-
-1. 15 分钟内还在写入的 `work/logcat.txt`（取最后一条 `appId=37`）
-2. 按修改时间最新的 `work/capture/*.meta.json`
-3. 兜底的 `work/oauth37.txt`
-
-拿到 URL 后，脚本/客户端直接用它换 `JSESSIONID`，全程不接触账号密码。
-
-注意：token 等同于登录态，`work/`、`out/` 都已 gitignore；二维码和桌面配置里的明文 token 也不要外传。
-
-## 提取课表
-
-```bash
-# 首次（或工作台 token 过期后）：手机打开一次「个人课表查询」
-# 之后脚本自动用工作台 token 换新会话，不再需要手机
-python3 tools/fetch_kb.py --week 16
-# -> out/timetable-2026-3.json  /  out/timetable-2026-3.ics
-```
-
-认证优先级：`--jsessionid` > `--oauth-url` / 自动从抓包找 `appId=37` 的换票 URL > 最新抓到的 `JSESSIONID`。
-
-## 手动测试 token
-
-定时器在本机是**关闭**的（`systemctl --user disable --now ohmyfustar-probe.timer`，linger 也保持关闭）。
-探针设计成「跑一次、记一行、退出」，手动执行即可：
-
-```bash
-cd /path/to/OhMyFuStar/Timetable
-python3 tools/token_probe.py
-```
-
-输出示例：
-
-```
-2026-12-16T15:10:00+08:00  ok      200   2104ms  jwglxt/kbcx/xskbcxMobile_cxTimeTableIndex.html
-```
-
-- `ok`：token 还能换票，退出码 `0`
-- `expired`：token 失效，退出码 `2`
-- `error` / `unknown`：网络或异常，退出码 `1`
-
-结果追加到 `work/token-probe.log`，不会覆盖历史。建议每天固定时间跑一次：
-
-| 日志 | 含义 |
-|---|---|
-| 一直 `ok` | token 至少活了这么久，继续测到出现 `expired` |
-| 某天变 `expired` | 该行时间减去最后一次在 App 打开课表的时间 ≈ token 寿命 |
-
-更省事的写法：
-
-```bash
-alias kbcheck='cd /path/to/OhMyFuStar/Timetable && python3 tools/token_probe.py'
-```
-
-注意：每次探测都会在教务系统侧新建一个 `JSESSIONID`，也可能被工作台算作一次活跃。低频（每天一次）测寿命影响可以忽略；高频探测则可能把 token「保活」，让结果偏长。
-
-需要恢复定时探测时：
-
-```bash
-systemctl --user enable --now ohmyfustar-probe.timer   # 登录后每小时一次
-systemctl --user list-timers ohmyfustar-probe.timer
-```
-
-## Android App
-
-原生客户端：周视图 + 今日课程，扫码导入 token。首次构建会自动下载 Android SDK 组件（约 1 GB）。
+构建与安装：
 
 ```bash
 # 构建 debug APK
 tools/build_app.sh
 
-# 构建并安装到已连接的手机，然后启动
+# 构建、安装到已连接手机并启动
 tools/build_app.sh --install
 ```
 
-产物：`../out/ohmyfustar-debug.apk`（共享工作目录）。
+产物默认输出到外层的 `../out/ohmyfustar-debug.apk`。
 
-### 导入 token
+脚本会优先使用外层共享工具链目录 `../tools/`（JDK、Android SDK、Gradle）；没有时使用环境变量 `JAVA_HOME`、`ANDROID_HOME` 和 `PATH` 中的 `gradle`。
 
-1. 电脑上生成二维码：
+### 从源码构建桌面端
 
-   ```bash
-   .venv-tools/bin/python tools/make_qr.py
-   # 二维码写到 ../out/token-qr.png，并自动用系统看图器打开
-   ```
-
-2. 手机打开「课表」App → 扫码导入 token。
-3. token 过期时 App 会提示，重新执行第 1 步扫码即可。提示之前 App 会先自动清空会话、从头重试一次，只有重试仍失败才判定 token 失效（偶发的换票失败、cookie 残留不会再误报）。
-
-手机端也可以反向显示共享码：设置 → 显示共享码，让另一台设备扫描。
-桌面端在设置里新增「扫描共享码」，可以选择手机截图，识别其中的换票 URL。
-
-### 两种扫码
-
-1. **登录方式1: OhMyFuStar 共享码**：二维码内容是换票 URL，或已经 SSO 登录后的 `cookie:` 会话；电脑显示、手机扫，或手机显示、电脑选截图。
-2. **登录方式2: 福Star 官方 SSO**：打开学校统一身份认证页的官方二维码，用福 star App 扫码；登录成功后 App 直接拿教务系统会话，不需要先有 token。
-   - Android：设置/首次导入 → 官方 SSO。
-   - Desktop：设置 → 官方 SSO 登录，会打开一个 SSO 窗口。
-
-调试时也可以跳过扫码，直接把 URL 塞给 App：
+需要 Rust 工具链和 Tauri 在 Linux 上的系统依赖（如 WebKitGTK）。
 
 ```bash
-URL=$(cat work/oauth37.txt)
-adb shell am start -n dev.ohmyfustar.app/.MainActivity --es oauth_url "$URL"
-```
-
-### 性能
-
-- **首次导入 / 会话失效**：需要走一次 OAuth 换票（约 3 秒）。
-- **冷启动**：先显示本地缓存；10 分钟内再次打开完全不联网。
-- **刷新 / 切周**：复用持久化的 `JSESSIONID` + 学期缓存，只发一个查询请求，通常 0.4–0.8 秒；进程重启后也不需要重新换票。
-- 学期缓存命中条件：今天在「第 1 周周一 + 20 周」区间内；学期变化会自动重新识别。
-- 教务系统本身仍可能偶发 1–5 秒响应，属服务端波动。
-
-### 说明与限制
-
-- **桌面小组件**：添加「课表」小部件即可看到今天全部课程；数据随 App 刷新，系统也会每 30 分钟自动更新。
-- **下一节课通知**：一条低优先级的常驻通知，显示下一节课的名称、时间、地点，并用系统倒计时显示还有多久；点通知进「今日」，点「隐藏」可收起，下次打开 App 会自动恢复。
-- **深色模式**：跟随系统，Android 12+ 使用系统动态取色；桌面端同样跟随系统 `prefers-color-scheme`。
-- **学期自动识别**：换票后会查询候选学期的第 1 周日期，判断今天落在哪个区间；设置里留空即自动，也可以手动填 `xnm` / `xqm` 覆盖。
-- **课前提醒**：默认课前 45 / 23 分钟，可在设置里修改；需要通知权限，精确触发还需要「闹钟和提醒」权限，MIUI 建议允许自启动。
-- **快速跳转**：点顶部「第 N 周」打开周次面板，直接选周；在周视图点任意日期标题进入那一天的课程列表，日视图支持前一天/后一天（跨周会自动加载）和「今天」。
-- 周次按教务返回的第 1 周周一自动推算，也可以手动切上一周/下一周。
-- token 与教务会话 cookie 用 Android Keystore 加密后存在 `EncryptedSharedPreferences` 里（旧版本的明文数据会在首次启动时自动迁移并清除），仅本人设备使用。
-- 必须处于校园网/VPN，否则 `jwglxt` 无法访问。
-- 目前只有 debug 签名，未配置 release 签名与混淆。
-
-## 桌面端（Tauri）
-
-原生窗口，Rust 后端 + 本地网页界面，功能和手机端一致：周视图、今日、切周、学期自动识别、会话复用、课前提醒（托盘常驻），界面跟随系统深浅色。
-
-快捷键：`←` / `→` 或 `H` / `L` 切换周，`Tab` 切换周视图/今日，`T` 回到今天。
-
-顶部「跳转」栏可直接选周、点「选择日期」跳到任意一天，或点「今天」；周视图里点日期标题也能进入那一天的课程列表。
-
-```bash
-# 构建（首次会拉取 Rust 依赖，走 desktop/.cargo/config.toml 里的镜像）
-# 构建完会顺便安装/刷新应用菜单入口，Starter / fuzzel / rofi 里搜
-# 「OhMyFuStar」即可启动
+# debug 构建，并刷新桌面菜单入口
 desktop/build.sh
 
-# 运行
+# release 构建
+desktop/build.sh --release
+```
+
+运行：
+
+```bash
 desktop/src-tauri/target/debug/ohmyfustar-desktop
 ```
 
-菜单入口是 `~/.local/share/applications/dev.ohmyfustar.desktop.desktop`（模板在 `desktop/ohmyfustar.desktop`），文件名和应用的 Wayland `app_id` 一致，任务栏图标也能正确匹配。
-
-首次打开点「设置 → 从项目导入」，会读取 `work/oauth37.txt`（或 logcat/抓包里的最新换票 URL）；也可以直接粘贴。
-
-如果项目不在默认路径，用环境变量指定：
+桌面端默认从 `Timetable/` 的上级目录读取 `$WORK`（`work/oauth37.txt`、`work/logcat.txt`、`work/capture/`）。项目不在默认位置时可用环境变量覆盖：
 
 ```bash
 OHMYFUSTAR_DIR=/path/to/OhMyFuStar desktop/src-tauri/target/debug/ohmyfustar-desktop
 ```
 
-设置里还有「显示共享码」：会用当前 token 生成二维码和明文 URL，手机端点「扫码导入」即可同步，token 过期时也能用它给手机换新。
+配置文件位于 `~/.config/dev.ohmyfustar.desktop/config.json`；菜单入口模板在 `desktop/ohmyfustar.desktop`。
 
-反向也可以：手机设置 → 显示共享码，桌面设置 → 扫描共享码，选择手机二维码截图即可识别并填入换票 URL。
+## 登录与凭证
 
-设置里还有「官方 SSO 登录」：打开学校统一身份认证页，手机用福 star 扫码后，程序会拦截扫码登录返回的 `tokenKey`，强制换取工作台 token（`getOauthCodeNew` 完整 URL）并验证可用；换取失败会直接提示失败。实测这个 SSO `tokenKey`（`user_token_...`）只有约 **2 小时** 寿命，保活不能延长，只适合作为短期兜底；长期登录请看下面的「官方 personToken 抓取」流程。设置页会显示当前是工作台 token 还是旧会话。
+课表数据使用教务系统 `jwglxt` 会话获取，入口是学校工作台的 `getOauthCodeNew` URL：
 
-- 配置和缓存存在 Tauri 的应用配置目录（`~/.config/dev.ohmyfustar.desktop/config.json`）。
-- 工作台 token（官方 personToken 的 `getOauthCodeNew` URL）失效后需要重新获取（重新打开官方 App 课表后抓取/一键抓取）；SSO 扫码得到的 tokenKey 仅约 2 小时，属于短期兜底。旧的 `cookie:` 会话仍保留自动续期逻辑。通过「从项目导入」或粘贴换票 URL 换会话时会清掉旧 SSO 会话，避免自动续期换回上一个账号。
-- 课前提醒依赖托盘常驻：关闭窗口会隐藏到托盘，退出托盘后不再提醒；开机自启默认开启，开机时以 `--hidden` 启动、直接折叠到托盘，不弹窗口（托盘不可用时仍会显示窗口）。
-- 同样需要校园网/VPN。
+```text
+GET https://org.app.fjnu.edu.cn/workbench/member/app/getOauthCodeNew
+    ?token=<工作台 token>&sno=...&userId=...&orgId=2001&appId=37&state=2222&redirectUri=...
+```
 
-## 重新抓包流程
+客户端支持三种登录方式：
 
-以下情况需要重抓：`token_probe.py` 报 `expired`、想确认新接口、或要看新的 H5 页面。
+1. **共享码**：在电脑/手机之间通过二维码同步已有会话。
+   - 二维码内容可以是工作台 URL、`https://...`，或 SSO 后的 `cookie:` / `sso:` 会话。
+   - 设置 →「显示共享码」/「扫描共享码」，桌面端也可以选择手机截图识别。
+2. **福Star 官方 SSO**：打开学校统一身份认证页的官方二维码，用福Star App 扫码。
+   - 登录成功后客户端会拦截 `tokenKey`，换取工作台 URL 并验证。
+   - `tokenKey`（`user_token_...`）实测约 2 小时失效，只适合作为短期兜底。
+3. **官方 personToken（推荐）**：通过 logcat 或 Shizuku 一键抓取官方 App 打开课表时的换票 URL。
+   - 工作台 token 是 UUID 形式的 `personToken`，可长期使用。
+   - 换票 URL 中包含 `userId`，客户端会保留并透传。
 
-### 前置
+| 凭证 | 来源 | 特点 |
+|---|---|---|
+| 工作台换票 URL / `personToken` | 官方 App 打开「个人课表查询」 | 长期，推荐 |
+| SSO `tokenKey` | 官方 SSO 扫码 | 约 2 小时 |
+| `JSESSIONID` / 统一认证 cookie | 换票或 SSO 登录后缓存 | 会话级，失效后自动续期/重试 |
 
-- 电脑能访问 `jwglxt.fjnu.edu.cn`（校园网/VPN）；
-- 手机开启 USB 调试，`adb devices` 能看到设备；
-- mitmproxy 已装在 `.venv-tools/`（没有就 `python3 -m venv .venv-tools && .venv-tools/bin/pip install mitmproxy`）。
+### 方式一：手机 Shizuku 一键抓取
 
-### 步骤
+Android 课表 App 1.0.8+ 在首次导入/设置页提供「一键抓取官方 token（Shizuku）」：
+
+1. 手机先启动 Shizuku（Android 11+ 可在本机用无线调试启动）；
+2. 点击按钮，首次按提示授予 Shizuku 权限；
+3. App 会自动打开官方福Star并回切本 App；如果没有自动切换，手动打开福Star →「个人课表查询」；
+4. App 在 90 秒内通过 Shizuku UserService 读取 logcat，捕获 `getOauthCodeNew?...appId=37...` URL；
+5. 抓取成功后自动解析 `token/sno/userId`、验证 URL、保存并刷新课表。
+
+失败时会明确提示原因：未抓到 URL、Shizuku 未运行、Shizuku 授权被拒绝或 URL 验证失败。
+
+### 方式二：adb logcat 抓取
+
+不需要代理和证书：
 
 ```bash
-cd /path/to/OhMyFuStar/Timetable
+WORK=../work   # 独立克隆时用 WORK=work
+mkdir -p "$WORK"
 
-# 1) 启动抓包（首次运行会生成 ~/.mitmproxy 下的 CA）
-.venv-tools/bin/mitmdump -s tools/capture.py --listen-port 8080 -w work/flows.mitm
+adb logcat -c
+adb logcat -v time > "$WORK/logcat.txt"
+# 手机上打开官方福Star →「个人课表查询」，停留几秒
 
-# 2) 另开一个终端：建立反向代理并设置系统代理
+grep -o 'https://org.app.fjnu.edu.cn/workbench/member/app/getOauthCodeNew?[^ "]*' \
+  "$WORK/logcat.txt" | grep 'appId=37' | tail -1 > "$WORK/oauth37.txt"
+
+python3 tools/token_probe.py    # 应输出 ok 200
+```
+
+`$WORK/oauth37.txt` 可被桌面端「设置 → 从项目导入」直接读取，也可以导入手机端。
+
+### 方式三：生成二维码导入手机
+
+```bash
+# 需要安装 qrcode 模块
+python3 tools/make_qr.py
+```
+
+二维码默认写到 `$WORK` 对应的 `out/token-qr.png`（`../out/` 存在时优先），并尝试用系统看图器打开。手机打开课表 App 扫码或粘贴 URL 即可。
+
+调试时也可以直接通过 Intent 把 URL 传给 App：
+
+```bash
+adb shell am start -n dev.ohmyfustar.app/.MainActivity \
+  --es oauth_url "$(cat ../work/oauth37.txt)"
+```
+
+### 工具脚本与查找顺序
+
+| 脚本 | 用途 |
+|---|---|
+| `tools/build_app.sh` | 构建 Android debug APK，可加 `--install` |
+| `tools/install_apk.sh` | 安装 APK，自动点 vivo 的「继续安装」 |
+| `tools/make_qr.py` | 把最新换票 URL 生成二维码 |
+| `tools/token_probe.py` | 探测工作台 token 是否仍有效，结果追加到 `token-probe.log` |
+| `tools/fetch_kb.py` | 用换票 URL / `JSESSIONID` 查询课表，导出 JSON + ICS |
+| `tools/capture.py` | mitmproxy addon，保存 fjnu / systoon 流量到 `capture/` |
+| `tools/recon.py` | APK 静态侦察：manifest、dex 统计、关键词扫描 |
+| `tools/frida-dump.js` | 运行时侦察：WebView URL、JS bridge、OkHttp 请求 |
+| `tools/dev_connect_proxy.py` | 调试用 HTTP CONNECT 代理，配合 `adb reverse` |
+
+`tools/fetch_kb.py` 查找换票 URL 的顺序：
+
+1. 15 分钟内仍在写入的 `$WORK/logcat.txt`（取最后一条 `appId=37`）
+2. 最新的 `$WORK/capture/*.meta.json`
+3. 兜底的 `$WORK/oauth37.txt`
+
+拿到 URL 后直接换取 `JSESSIONID`，全程不接触账号密码。
+
+## 提取课表
+
+```bash
+# 首次或 token 过期后：手机打开一次「个人课表查询」
+python3 tools/fetch_kb.py --week 16
+# 默认输出到 out/timetable-<xnm>-<xqm>.json 和 .ics
+```
+
+也可以显式指定输出目录和认证参数：
+
+```bash
+python3 tools/fetch_kb.py --week 16 --outdir ../out
+python3 tools/fetch_kb.py --oauth-url "https://org.app.fjnu.edu.cn/..."
+python3 tools/fetch_kb.py --jsessionid "3FB0..."
+```
+
+认证优先级：`--jsessionid` > `--oauth-url` / 自动查找的 `appId=37` URL > 最新抓到的 `JSESSIONID`。
+
+### 手动探测 token 寿命
+
+```bash
+python3 tools/token_probe.py
+```
+
+输出示例：
+
+```text
+2026-12-16T15:10:00+08:00  ok      200   2104ms  jwglxt/kbcx/xskbcxMobile_cxTimeTableIndex.html
+```
+
+- `ok`：token 还可换票，退出码 `0`
+- `expired`：token 失效，退出码 `2`
+- `error` / `unknown`：网络或异常，退出码 `1`
+
+结果追加到 `$WORK/token-probe.log`。每次探测都会在教务系统侧新建 `JSESSIONID`，建议低频使用；高频探测可能让 token 被算作持续活跃。
+
+## 重新抓包
+
+需要确认新接口、查看新 H5 页面或 token 失效时使用。
+
+前置条件：电脑可访问 `jwglxt.fjnu.edu.cn`（校园网/VPN），手机开启 USB 调试，电脑安装 mitmproxy。
+
+```bash
+WORK=../work
+mkdir -p "$WORK"
+
+# 1) 启动抓包（首次会生成 ~/.mitmproxy 下的 CA）
+mitmdump -s tools/capture.py --listen-port 8080 -w "$WORK/flows.mitm"
+
+# 2) 另开终端：建立反向代理并设置手机代理
 adb reverse tcp:8080 tcp:8080
 adb shell settings put global http_proxy 127.0.0.1:8080
 
-# 3) 导出 CA 并推到手机（DER 格式，扩展名 .crt）
+# 3) 导出 CA 并推到手机（DER 格式）
 openssl x509 -in ~/.mitmproxy/mitmproxy-ca-cert.pem -outform DER \
-  -out work/mitmproxy-ca-cert.crt
-adb push work/mitmproxy-ca-cert.crt /sdcard/Download/
+  -out "$WORK/mitmproxy-ca-cert.crt"
+adb push "$WORK/mitmproxy-ca-cert.crt" /sdcard/Download/
 
-# 4) 可选：同时开 logcat，token 的换票 URL 也会出现在日志里
+# 4) 可选：同时抓 logcat
 adb logcat -c
-adb logcat -v time > work/logcat.txt
+adb logcat -v time > "$WORK/logcat.txt"
 ```
 
-手机上：
+手机端：
 
-1. 设置 → 密码与安全 → 系统安全 → 加密与凭据 → 安装证书 → CA 证书 → 仍要安装 → 选 `Download/mitmproxy-ca-cert.crt`；
-2. 浏览器打开 `http://mitm.it`，能看到证书状态页说明代理通了；
-3. 打开 **福star → 个人课表查询**，停留十几秒。
+1. 安装 CA 证书：设置 → 密码与安全 → 系统安全 → 加密与凭据 → 安装证书 → CA 证书；
+2. 浏览器打开 `http://mitm.it` 确认代理可用；
+3. 打开福Star →「个人课表查询」，停留十几秒。
 
-回到电脑，验证并提取：
+回到电脑验证并提取：
 
 ```bash
-grep -a 'xskbcxMobile_cxXsgrkb' work/mitm.log | tail        # 应看到 200
-python3 tools/fetch_kb.py --week <当前周次>                  # 自动从新抓包/日志取 token
+grep -a 'xskbcxMobile_cxXsgrkb' "$WORK/flows.mitm" | tail
+python3 tools/fetch_kb.py --week <当前周次>
 ```
 
-### 收尾（重要）
-
-不清理会导致手机断网或 HTTPS 报错：
+抓包结束后务必清理，否则手机可能断网或 HTTPS 报错：
 
 ```bash
 adb shell settings delete global http_proxy
 adb reverse --remove-all
-# 停掉 mitmdump（Ctrl-C 或 kill）
 adb shell rm -f /sdcard/Download/mitmproxy-ca-cert.crt
 ```
 
 然后在手机「用户凭据」里删除 mitmproxy 证书。
 
-### 轻量方案：只续 token，不抓包
+> 课表是服务端下发的 H5 微应用，不在官方 APK 内。完整的接口、字段和 H5 源码映射见 [CODE_MAP.md](CODE_MAP.md)；早期侦察与调试流程见 [notes/](notes/)。
 
-如果只是 token 过期，不需要看请求内容，可以只开 logcat（不需要证书和代理）：
+## 排错
 
-```bash
-adb logcat -c
-adb logcat -v time > work/logcat.txt      # 保持运行
-# 手机上打开一次「个人课表查询」
-python3 tools/fetch_kb.py                  # 自动从 work/logcat.txt 找新的换票 URL
-```
+- **无法访问 `jwglxt`**：确认手机处于校园网或已连接学校 VPN。
+- **token 过期**：重新用 Shizuku 一键抓取、adb logcat 或官方 SSO 登录；SSO `tokenKey` 只有约 2 小时寿命。
+- **Android 调试时手机不在校园网**：电脑起 `python3 tools/dev_connect_proxy.py 8888`，执行 `adb reverse tcp:8888 tcp:8888`，启动调试入口时加 `--ez proxy true`。
+- **SSO 登录调试**：先把 WebView 里的二维码截图，再在福Star「扫一扫 → 相册」选择该截图确认。
+- **桌面端找不到 `work/`**：用 `OHMYFUSTAR_DIR` 指定包含 `work/` 的目录，或在设置里直接粘贴换票 URL。
+- **桌面端提醒不触发**：关闭窗口会隐藏到托盘而非退出，托盘常驻才能继续提醒。
+- **安装 APK 失败**：确认与已安装版本签名一致（目前均为 debug 签名），或先卸载旧版本再安装。
 
-当前版本 App 会把 `getOauthCodeNew` 的完整 URL 打进日志；若某天日志里没有了，再回到上面的完整抓包流程。
+## 开发文档
 
-> 实测（2026-12-28）：从这个 URL 拿到的官方 UUID `personToken` 是当前最可靠的长期凭证；SSO 扫码得到的 `user_token_...` 只有约 2 小时寿命，不能替代它。
+- [CODE_MAP.md](CODE_MAP.md)：福Star H5、教务接口、字段解析和客户端符号映射
+- [notes/01-recon.md](notes/01-recon.md)：福Star APK 静态侦察结论
+- [notes/02-timetable-api.md](notes/02-timetable-api.md)：课表接口逆向记录
+- [notes/17-debug-workflow.md](notes/17-debug-workflow.md)：调试、安装与代理流程
+- [notes/25-repo-split.md](notes/25-repo-split.md)：仓库拆分说明
+- 共享登录库 API 与 Gradle 依赖方式见 [OhMyFuStarAuth](https://github.com/SavingPot/OhMyFuStarAuth)
 
-## 下一步
+## 技术概要
 
-1. token 寿命：每天手动跑一次 `tools/token_probe.py`，记录 `expired` 出现的时间，再决定是否需要全自动登录。
-2. 学期自动识别：从首页/教务页面读取当前学年学期，避免手改 `--xnm/--xqm`。
-3. 需要的话，把导出做成桌面小组件、订阅日历或本地网页。
+- 官方 APK 使用梆梆加固和 LEGO 混合框架；课表是服务端下发的 H5，不在 APK 内。
+- 官方 App 打开课表时构造 `getOauthCodeNew?...&appId=37...`，换取 `jwglxt` 的 `JSESSIONID`。
+- 课表数据接口：`POST https://jwglxt.fjnu.edu.cn/jwglxt/kbcx/xskbcxMobile_cxXsgrkb.html`
+  - 参数：`xnm`、`xqm`、`kblx=1`、`doType=app`、`zs=<周次>`
+  - 课程列表位于响应 JSON 的 `kbList`
+- 客户端自动识别学期、缓存整学期数据，并按第 1 周周一推算周次。
+- token、cookie 等凭证不应提交或外传；`work/`、`out/` 和本地配置文件均不在版本控制内。
 
 ## License
 
@@ -399,8 +351,8 @@ GPL-3.0-only，完整文本见 [LICENSE](LICENSE)。
 
 ## 免责声明
 
-- 本项目是个人学习与自用工具，与福建师范大学、systoon（福star 开发方）及官方 App 无任何关联，也未获其授权。
-- 仅用于导出**本人账号**的课表数据。请遵守学校的信息系统使用规定，不要用于未授权访问、批量抓取或对外提供服务。
+- 本项目是个人学习与自用工具，与福建师范大学、systoon（福Star 开发方）及官方 App 无任何关联，也未获其授权。
+- 仅用于导出本人账号的课表数据。请遵守学校的信息系统使用规定，不要用于未授权访问、批量抓取或对外提供服务。
 - token、cookie 等凭证由使用者自行保管；因泄露、滥用或违反校规造成的后果由使用者自行承担。
 - 项目按“现状”提供，不保证与学校系统的持续兼容，也不对数据准确性或使用后果作任何担保。
 - 如果学校或相关方认为本项目不妥，请联系删除。

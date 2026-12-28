@@ -20,8 +20,9 @@ DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 ENTRY_SRC="$SCRIPT_DIR/ohmyfustar.desktop"
 if [ -f "$ENTRY_SRC" ]; then
   mkdir -p "$DESKTOP_DIR"
-  sed "s#^Exec=.*#Exec=$PWD/$BIN#" "$ENTRY_SRC" \
-    > "$DESKTOP_DIR/dev.ohmyfustar.desktop.desktop"
+  sed -e "s#^Exec=.*#Exec=$PWD/$BIN#" \
+    -e "s#^Icon=.*#Icon=$SCRIPT_DIR/src-tauri/icons/icon.png#" \
+    "$ENTRY_SRC" > "$DESKTOP_DIR/dev.ohmyfustar.desktop.desktop"
   update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
   echo "desktop entry: $DESKTOP_DIR/dev.ohmyfustar.desktop.desktop"
 fi

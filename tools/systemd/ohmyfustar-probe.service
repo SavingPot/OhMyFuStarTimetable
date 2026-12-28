@@ -3,5 +3,6 @@ Description=OhMyFuStar workbench token probe
 
 [Service]
 Type=oneshot
-WorkingDirectory=/mnt/projects/Tools/Mix/Campus/OhMyFuStar
-ExecStart=/usr/bin/python3 tools/token_probe.py
+# 按实际仓库路径修改
+WorkingDirectory=%h/OhMyFuStar/Timetable
+ExecStart=/usr/bin/env python3 tools/token_probe.py
