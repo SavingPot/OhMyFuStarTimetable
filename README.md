@@ -68,6 +68,7 @@ Timetable/
 ```text
 OhMyFuStarTimetable-v1.0.8-debug.apk      # Android
 OhMyFuStarDesktop-v1.0.8-amd64.deb        # Linux 桌面端（Debian/Ubuntu）
+OhMyFuStarDesktop-v1.0.8-x86_64.rpm       # Linux 桌面端（Fedora/RHEL/openSUSE）
 OhMyFuStarDesktop-v1.0.8-amd64.AppImage   # Linux 桌面端（通用）
 ```
 

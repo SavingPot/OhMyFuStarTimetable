@@ -25,7 +25,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage"],
+    "targets": ["deb", "rpm", "appimage"],
     "icon": ["icons/icon.png"],
     "category": "Education",
     "shortDescription": "福Star 课表客户端",

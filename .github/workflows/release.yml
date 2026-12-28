@@ -107,7 +107,8 @@ jobs:
             file \
             libssl-dev \
             libxdo-dev \
-            libnotify-dev
+            libnotify-dev \
+            rpm
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -120,7 +121,7 @@ jobs:
       - name: Install Tauri CLI
         run: npm install -g @tauri-apps/cli@^2
 
-      - name: Build .deb and .AppImage
+      - name: Build .deb, .rpm and .AppImage
         working-directory: Timetable/desktop
         run: tauri build
 
@@ -129,10 +130,11 @@ jobs:
         run: |
           mkdir -p ../dist
           find desktop/src-tauri/target/release/bundle \
-            -type f \( -name '*.deb' -o -name '*.AppImage' \) \
+            -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) \
             -print0 | while IFS= read -r -d '' file; do
               case "$file" in
                 *.deb) cp "$file" "../dist/OhMyFuStarDesktop-${RELEASE_TAG}-amd64.deb" ;;
+                *.rpm) cp "$file" "../dist/OhMyFuStarDesktop-${RELEASE_TAG}-x86_64.rpm" ;;
                 *.AppImage) cp "$file" "../dist/OhMyFuStarDesktop-${RELEASE_TAG}-amd64.AppImage" ;;
               esac
             done
@@ -168,7 +170,7 @@ jobs:
               -R "${GITHUB_REPOSITORY}" \
               --target "${GITHUB_SHA}" \
               --title "OhMyFuStar Timetable ${RELEASE_TAG}" \
-              --notes "自动构建发布：Android debug APK + Linux 桌面端（.deb / .AppImage）。APK 为 debug 签名，仅用于测试；升级安装时请使用同签名版本。"
+              --notes "自动构建发布：Android debug APK + Linux 桌面端（.deb / .rpm / .AppImage）。APK 为 debug 签名，仅用于测试；升级安装时请使用同签名版本。"
           fi
           gh release upload "${RELEASE_TAG}" dist/* \
             -R "${GITHUB_REPOSITORY}" \

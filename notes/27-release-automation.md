@@ -11,11 +11,11 @@
 
 ## 方案
 
-- 开启 Tauri bundle，Linux 产出 `.deb` 与 `.AppImage`。
+- 开启 Tauri bundle，Linux 产出 `.deb`、`.rpm` 与 `.AppImage`。
 - 新增 `.github/workflows/release.yml`：
   - tag push `v*` 或 `workflow_dispatch` 触发；
   - Android job 检出 Timetable + 同级 Auth，构建 APK；
-  - Desktop job 在 `ubuntu-22.04` 安装 Tauri 依赖并构建 Linux 安装包；
+  - Desktop job 在 `ubuntu-22.04` 安装 Tauri 依赖（含 `rpm`）并构建 Linux 安装包；
   - Release job 汇总产物并上传到对应 Release，`workflow_dispatch` 可补传已有 tag。
 - 桌面端 `.desktop` 模板去除硬编码路径，构建脚本同时替换 `Exec` 与 `Icon`。
-- 用 `workflow_dispatch` 对 `v1.0.8` 补传 Linux 桌面端产物并刷新 APK 附件。
+- 用 `workflow_dispatch` 对 `v1.0.8` 补传 Linux 桌面端产物（含 rpm）并刷新 APK 附件。
