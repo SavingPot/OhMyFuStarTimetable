@@ -9,3 +9,5 @@
 - README 下载文件名示例与 Release workflow 默认 tag 更新为 `v1.0.9`。
 - 验证：Android `tools/build_app.sh`、桌面端 `cargo test` / `cargo build` 通过。
 - 推送 `main` 和 tag `v1.0.9` 触发 GitHub Actions 构建并发布。
+- Release 已生成：<https://github.com/SavingPot/OhMyFuStarTimetable/releases/tag/v1.0.9>，
+  含 Android APK、Linux `.deb` / `.rpm` / `.AppImage`。
